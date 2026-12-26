@@ -4,14 +4,8 @@ set -euo pipefail
 IMAGE_NAME="${IMAGE_NAME:-codex-ds}"
 IMAGE_TAG="${IMAGE_TAG:-bookworm}"
 DOCKER_BIN="${DOCKER_BIN:-docker}"
-
-# Local project directory to mount
 PROJECT_DIR="${PROJECT_DIR:-$HOME/project}"
-
-# Where to persist Codex auth/config on the host
 CODEX_DIR_HOST="${CODEX_DIR_HOST:-$HOME/.codex}"
-
-# Username inside container (must match what you built with)
 USERNAME="${USERNAME:-codex}"
 
 if [[ ! -d "${PROJECT_DIR}" ]]; then
@@ -31,30 +25,17 @@ RUN_ARGS=(
   -v "${CODEX_DIR_HOST}:/home/${USERNAME}/.codex"
 )
 
-# Pass through key env vars if present
-if [[ -n "${OPENAI_API_KEY:-}" ]]; then
-  RUN_ARGS+=( -e "OPENAI_API_KEY=${OPENAI_API_KEY}" )
-fi
-if [[ -n "${OPENAI_BASE_URL:-}" ]]; then
-  RUN_ARGS+=( -e "OPENAI_BASE_URL=${OPENAI_BASE_URL}" )
-fi
+[[ -n "${OPENAI_API_KEY:-}" ]] && RUN_ARGS+=( -e OPENAI_API_KEY )
+[[ -n "${OPENAI_BASE_URL:-}" ]] && RUN_ARGS+=( -e OPENAI_BASE_URL )
 
-# Allow extra args to docker run (e.g., --network=host) and/or a command (e.g., codex)
-# Example: ./run.sh --network=host -- codex
+# Extra docker args before --, command after it (default: bash).
 EXTRA_DOCKER_ARGS=()
-EXTRA_CMD=()
-SEP_FOUND=0
-for arg in "$@"; do
-  if [[ "${arg}" == "--" ]]; then
-    SEP_FOUND=1
-    continue
-  fi
-  if [[ "${SEP_FOUND}" -eq 0 ]]; then
-    EXTRA_DOCKER_ARGS+=( "${arg}" )
-  else
-    EXTRA_CMD+=( "${arg}" )
-  fi
+while [[ $# -gt 0 && "${1}" != "--" ]]; do
+  EXTRA_DOCKER_ARGS+=( "$1" )
+  shift
 done
+[[ "${1:-}" == "--" ]] && shift
+EXTRA_CMD=( "$@" )
 
 if [[ "${#EXTRA_CMD[@]}" -eq 0 ]]; then
   EXTRA_CMD=( bash )

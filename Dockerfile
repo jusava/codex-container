@@ -39,7 +39,9 @@ RUN mkdir -p "${UV_CACHE_DIR}" \
     && "${VENV_PATH}/bin/python" -c "import numpy, pandas, sklearn; print('python ok')"
 
 # Install Codex CLI globally via npm
-RUN npm i -g @openai/codex \
+ARG CODEX_CACHE_BUSTER=1
+RUN echo "codex cache buster: ${CODEX_CACHE_BUSTER}" \
+    && npm i -g @openai/codex \
     && npm cache clean --force \
     && (codex --version || true)
 
